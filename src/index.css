@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    background-color: #5ec6f2;
+    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  }
+}
+
+.font-display {
+  font-family: "Fredoka", "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.game-stroke {
+  text-shadow:
+    0 2px 0 rgba(74, 34, 8, 0.9),
+    0 4px 10px rgba(42, 18, 4, 0.35);
+}
+
+.game-stroke-sm {
+  text-shadow: 0 2px 0 rgba(74, 34, 8, 0.72);
+}
+
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.8);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, -4px) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes toast-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 12px) scale(0.82);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -6px) scale(1.08);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, -18px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -32px) scale(0.92);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-toast-float {
+  animation: toast-float 950ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop-in,
+  .animate-toast-float {
+    animation-duration: 1ms;
+  }
+}

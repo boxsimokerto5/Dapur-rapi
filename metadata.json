@@ -1,0 +1,6 @@
+{
+  "name": "Dapur Rapi 3D",
+  "description": "Game puzzle susun rak dapur 3D: kumpulkan 3 barang dapur sejenis di rak yang sama agar pecah dan hilang.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
