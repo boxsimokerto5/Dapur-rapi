@@ -5,6 +5,7 @@ import { TitleOverlay } from './components/TitleOverlay';
 import { GameHud } from './components/GameHud';
 import {
   GameOverModal,
+  HowToPlayModal,
   LevelSelectModal,
   PauseModal,
   VictoryModal,
@@ -19,6 +20,7 @@ const DEFAULT_PROGRESS: SavedProgress = {
   bestScore: 0,
   muted: false,
   bgmMuted: false,
+  hideGuideOnLaunch: false,
   powerUps: {
     hammer: 3,
     shuffle: 3,
@@ -38,6 +40,7 @@ function loadProgress(): SavedProgress {
       bestScore: Math.max(0, parsed.bestScore ?? 0),
       muted: Boolean(parsed.muted),
       bgmMuted: Boolean(parsed.bgmMuted),
+      hideGuideOnLaunch: Boolean(parsed.hideGuideOnLaunch),
       powerUps: {
         hammer: Math.max(0, parsed.powerUps?.hammer ?? 3),
         shuffle: Math.max(0, parsed.powerUps?.shuffle ?? 3),
@@ -86,6 +89,7 @@ export default function App() {
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [showLevelSelect, setShowLevelSelect] = useState(false);
+  const [showGuide, setShowGuide] = useState<boolean>(() => !loadProgress().hideGuideOnLaunch);
 
   const commitProgress = useCallback((updater: (prev: SavedProgress) => SavedProgress) => {
     setProgress((prev) => {
@@ -188,6 +192,28 @@ export default function App() {
     }
   }, []);
 
+  const handleOpenGuide = useCallback(() => {
+    engineRef.current?.sound.playButton();
+    setShowGuide(true);
+  }, []);
+
+  const handleCloseGuide = useCallback(() => {
+    engineRef.current?.sound.playButton();
+    setShowGuide(false);
+  }, []);
+
+  const handlePlayFromGuide = useCallback(() => {
+    setShowGuide(false);
+    handleStart();
+  }, [handleStart]);
+
+  const handleToggleHideGuide = useCallback(
+    (hide: boolean) => {
+      commitProgress((prev) => ({ ...prev, hideGuideOnLaunch: hide }));
+    },
+    [commitProgress]
+  );
+
   const handleToggleMute = useCallback(() => {
     commitProgress((prev) => {
       const nextMuted = !prev.muted;
@@ -279,6 +305,16 @@ export default function App() {
       const eng = engineRef.current;
       if (!eng) return;
 
+      if (showGuide) {
+        if (e.key === 'Escape') {
+          handleCloseGuide();
+        } else if ((e.key === 'Enter' || e.key === ' ') && hud.screen === 'TITLE') {
+          e.preventDefault();
+          handlePlayFromGuide();
+        }
+        return;
+      }
+
       if (showLevelSelect) {
         if (e.key === 'Escape') handleCloseLevelSelect();
         return;
@@ -324,10 +360,13 @@ export default function App() {
   }, [
     hud.powerUpMode,
     hud.screen,
+    showGuide,
     showLevelSelect,
+    handleCloseGuide,
     handleCloseLevelSelect,
     handleHint,
     handlePause,
+    handlePlayFromGuide,
     handleRestart,
     handleResume,
     handleStart,
@@ -349,6 +388,7 @@ export default function App() {
           bgmMuted={progress.bgmMuted}
           onStart={handleStart}
           onOpenLevels={() => handleOpenLevelSelect('TITLE')}
+          onOpenGuide={handleOpenGuide}
           onToggleBgm={handleToggleBgm}
         />
       )}
@@ -389,12 +429,13 @@ export default function App() {
         />
       )}
 
-      {hud.screen === 'PAUSED' && !showLevelSelect && (
+      {hud.screen === 'PAUSED' && !showLevelSelect && !showGuide && (
         <PauseModal
           level={hud.level}
           onResume={handleResume}
           onReplay={handleRestart}
           onOpenLevels={() => handleOpenLevelSelect('PAUSED')}
+          onOpenGuide={handleOpenGuide}
           onTitle={handleTitle}
         />
       )}
@@ -404,6 +445,17 @@ export default function App() {
           progress={progress}
           onSelect={handleSelectLevel}
           onClose={handleCloseLevelSelect}
+        />
+      )}
+
+      {showGuide && (
+        <HowToPlayModal
+          currentLevel={progress.currentLevel}
+          isOnTitle={hud.screen === 'TITLE'}
+          hideGuideOnLaunch={Boolean(progress.hideGuideOnLaunch)}
+          onToggleHideOnLaunch={handleToggleHideGuide}
+          onPlay={handlePlayFromGuide}
+          onClose={handleCloseGuide}
         />
       )}
     </main>

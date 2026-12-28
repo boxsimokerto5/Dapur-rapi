@@ -87,7 +87,7 @@ export function GameHud({
           >
             {hud.movesLeft} Langkah
           </div>
-          <div className="mt-1 px-3 py-0.5 rounded-full bg-[#fdf4d7]/92 border border-[#9b511e] text-xs font-bold text-[#5c2a0a] tabular-nums shadow-sm">
+          <div className="mt-1 px-3 py-0.5 rounded-full bg-[#fdf4d7]/95 border border-[#9b511e] text-[11px] sm:text-xs font-bold text-[#5c2a0a] tabular-nums shadow-sm whitespace-nowrap">
             {clearedItems}/{hud.totalItems} Barang · Skor {hud.score.toLocaleString('id-ID')}
           </div>
         </div>

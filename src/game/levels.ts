@@ -47,18 +47,18 @@ interface LevelRecipe {
 }
 
 const RECIPES: LevelRecipe[] = [
-  // Level 1: Friendly 2x3 onboarding (easy, super clear!)
+  // Level 1: Friendly 2x3 onboarding with stocked back rows
   {
     columns: [
       { rows: 3, yOffset: 0 },
       { rows: 3, yOffset: 0 },
     ],
     itemCount: 4,
-    totalTriples: 6, // 18 items
-    moves: 26,
+    totalTriples: 12, // 36 items (14 front, 22 back)
+    moves: 40,
     minEmptyFrontSlots: 4,
   },
-  // Level 2: Classic 3x3 grid
+  // Level 2: Classic 3x3 grid with rich back stack
   {
     columns: [
       { rows: 3, yOffset: 0 },
@@ -66,8 +66,8 @@ const RECIPES: LevelRecipe[] = [
       { rows: 3, yOffset: 0 },
     ],
     itemCount: 6,
-    totalTriples: 10, // 30 items
-    moves: 36,
+    totalTriples: 18, // 54 items (23 front, 31 back)
+    moves: 54,
     minEmptyFrontSlots: 4,
   },
   // Level 3: Exact signature staggered 3-column shelf inspired by screenshot!
@@ -78,8 +78,8 @@ const RECIPES: LevelRecipe[] = [
       { rows: 3, yOffset: 0.6 },
     ],
     itemCount: 8,
-    totalTriples: 14, // 42 items
-    moves: 50,
+    totalTriples: 24, // 72 items (23 front, 49 back)
+    moves: 68,
     minEmptyFrontSlots: 4,
   },
   // Level 4: Valley arch staggered shelves
@@ -90,8 +90,8 @@ const RECIPES: LevelRecipe[] = [
       { rows: 3, yOffset: 0.36 },
     ],
     itemCount: 9,
-    totalTriples: 16, // 48 items
-    moves: 54,
+    totalTriples: 28, // 84 items (23 front, 61 back)
+    moves: 78,
     minEmptyFrontSlots: 4,
   },
   // Level 5: Unlocks Sapu Ajaib (Magic Auto-Triple)!
@@ -102,8 +102,8 @@ const RECIPES: LevelRecipe[] = [
       { rows: 3, yOffset: 0.16 },
     ],
     itemCount: 10,
-    totalTriples: 18, // 54 items
-    moves: 58,
+    totalTriples: 32, // 96 items (23 front, 73 back)
+    moves: 86,
     minEmptyFrontSlots: 4,
   },
   // Level 6: Taller challenge
@@ -114,8 +114,8 @@ const RECIPES: LevelRecipe[] = [
       { rows: 3, yOffset: 0 },
     ],
     itemCount: 10,
-    totalTriples: 20, // 60 items
-    moves: 62,
+    totalTriples: 35, // 105 items (23 front, 82 back)
+    moves: 94,
     minEmptyFrontSlots: 4,
   },
   // Level 7: Deep pantry
@@ -126,8 +126,8 @@ const RECIPES: LevelRecipe[] = [
       { rows: 3, yOffset: 0 },
     ],
     itemCount: 11,
-    totalTriples: 22, // 66 items
-    moves: 66,
+    totalTriples: 38, // 114 items (23 front, 91 back)
+    moves: 102,
     minEmptyFrontSlots: 4,
   },
   // Level 8: Master kitchen
@@ -138,8 +138,8 @@ const RECIPES: LevelRecipe[] = [
       { rows: 3, yOffset: 0.64 },
     ],
     itemCount: 12,
-    totalTriples: 24, // 72 items
-    moves: 72,
+    totalTriples: 42, // 126 items (24 front, 102 back)
+    moves: 112,
     minEmptyFrontSlots: 3,
   },
 ];
@@ -167,8 +167,8 @@ export function buildLevel(levelNumber: number): LevelConfig {
         { rows: 3, yOffset: pat[2] },
       ],
       itemCount: 12,
-      totalTriples: Math.min(32, 24 + Math.floor(extra * 1.5)),
-      moves: Math.min(92, 72 + extra * 3),
+      totalTriples: Math.min(54, 42 + extra * 2),
+      moves: Math.min(144, 112 + extra * 4),
       minEmptyFrontSlots: 3,
     };
   }
@@ -238,9 +238,8 @@ export function buildLevel(levelNumber: number): LevelConfig {
     }
   }
 
-  // Distribute remaining items into back layers across compartments (2–3 per layer, never a full triple)
+  // Distribute remaining items into dense back layers across compartments (2–3 per layer, never dropping items)
   let bIdx = 0;
-  let layerPass = 0;
   while (bIdx < backItems.length) {
     const compOrder = shuffle(
       Array.from({ length: numCompartments }, (_, i) => i),
@@ -248,7 +247,7 @@ export function buildLevel(levelNumber: number): LevelConfig {
     );
     for (const cIdx of compOrder) {
       if (bIdx >= backItems.length) break;
-      const take = Math.min(backItems.length - bIdx, rng() < 0.72 ? 3 : 2);
+      const take = Math.min(backItems.length - bIdx, rng() < 0.85 ? 3 : 2);
       const layer: [KitchenItemType | null, KitchenItemType | null, KitchenItemType | null] = [
         null,
         null,
@@ -258,19 +257,23 @@ export function buildLevel(levelNumber: number): LevelConfig {
       for (let k = 0; k < take; k++) {
         layer[positions[k]] = backItems[bIdx++];
       }
-      // Avoid accidental instant triple inside a back layer too
+      // Avoid accidental instant triple inside a back layer without breaking the previous layer
       if (hasFrontTriple(layer) && compartments[cIdx].backLayers.length > 0) {
-        const prev = compartments[cIdx].backLayers[0];
-        if (prev[0] !== layer[0]) {
-          const tmp = layer[0];
-          layer[0] = prev[0];
-          prev[0] = tmp;
+        const prev = compartments[cIdx].backLayers[compartments[cIdx].backLayers.length - 1];
+        for (let s = 0; s < 3; s++) {
+          if (prev[s] !== null && prev[s] !== layer[0]) {
+            const tmp = layer[0];
+            layer[0] = prev[s];
+            prev[s] = tmp;
+            if (!hasFrontTriple(prev)) break;
+            // Revert if swap accidentally created a triple in prev
+            prev[s] = layer[0];
+            layer[0] = tmp;
+          }
         }
       }
       compartments[cIdx].backLayers.push(layer);
     }
-    layerPass++;
-    if (layerPass > 12) break;
   }
 
   // Level 1 tweak: ensure at least one visible pair on shelf 0 so first move feels super intuitive

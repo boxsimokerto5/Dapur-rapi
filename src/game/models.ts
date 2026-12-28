@@ -43,20 +43,23 @@ export class KitchenModelFactory {
 
   private makePhysicalMat(
     opts: THREE.MeshPhysicalMaterialParameters,
-    darkenFactor = 0.36
+    darkenFactor = 0.34
   ): THREE.MeshPhysicalMaterial {
-    const mat = new THREE.MeshPhysicalMaterial(opts);
+    const mat = new THREE.MeshPhysicalMaterial({
+      envMapIntensity: 0.52,
+      ...opts,
+    });
     mat.userData.frontColor = mat.color.clone();
     this.materials.push(mat);
 
     const backMat = mat.clone();
     backMat.color.copy(mat.color).multiplyScalar(darkenFactor);
-    backMat.roughness = Math.min(1, (mat.roughness ?? 0.4) + 0.36);
-    backMat.metalness = (mat.metalness ?? 0) * 0.25;
+    backMat.roughness = Math.min(1, (mat.roughness ?? 0.4) + 0.4);
+    backMat.metalness = (mat.metalness ?? 0) * 0.2;
     backMat.clearcoat = 0;
-    backMat.envMapIntensity = 0.28;
+    backMat.envMapIntensity = 0.1;
     if (mat.transparent) {
-      backMat.opacity = Math.min(0.88, (mat.opacity ?? 1) * 1.15);
+      backMat.opacity = Math.min(0.92, (mat.opacity ?? 1) * 1.18);
     }
     this.materials.push(backMat);
     this.backMaterialMap.set(mat, backMat);
@@ -89,15 +92,15 @@ export class KitchenModelFactory {
     group.add(shadow);
   }
 
-  // Exact vibrant solid tile palette inspired by the user's Ular Tangga Ceria board!
+  // Deep, vivid solid tile palette matching the crisp Ular Tangga Ceria UI buttons!
   private static readonly BOARD_TILE_COLORS = [
-    0x26a9e0, // Cerulean Sky Blue
-    0xf9d835, // Sunny Yellow
-    0x43b047, // Fresh Grass Green
-    0xf39224, // Bright Orange
-    0xd9388c, // Berry Magenta Pink
-    0x7c45a8, // Royal Grape Purple
-    0xe03535, // Bold Tomato Red
+    0x0e8fd1, // Deep Cerulean Blue
+    0xf2bd00, // Rich Sunny Yellow
+    0x279c30, // Deep Fresh Grass Green
+    0xe87308, // Rich Tangerine Orange
+    0xc91a73, // Deep Berry Magenta
+    0x652998, // Deep Royal Purple
+    0xd11e1e, // Deep Tomato Red
   ];
 
   public createShelfUnit(rows: number, colIdx = 0): THREE.Group {
@@ -108,19 +111,21 @@ export class KitchenModelFactory {
     const frontWoodMat = new THREE.MeshPhysicalMaterial({
       map: this.textures.wood.map,
       bumpMap: this.textures.wood.bumpMap,
-      bumpScale: 0.032,
+      bumpScale: 0.036,
       roughnessMap: this.textures.wood.roughnessMap,
-      roughness: 0.52,
+      roughness: 0.58,
       metalness: 0.02,
-      clearcoat: 0.22,
-      clearcoatRoughness: 0.42,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.48,
+      envMapIntensity: 0.14,
     });
     const trimWoodMat = new THREE.MeshPhysicalMaterial({
-      color: 0x9b511e, // Rich warm wood border matching Ular Tangga frame
-      roughness: 0.42,
-      metalness: 0.04,
-      clearcoat: 0.28,
-      clearcoatRoughness: 0.34,
+      color: 0x7c3a12, // Rich warm walnut-honey border matching Ular Tangga frame
+      roughness: 0.48,
+      metalness: 0.03,
+      clearcoat: 0.2,
+      clearcoatRoughness: 0.38,
+      envMapIntensity: 0.18,
     });
     this.materials.push(frontWoodMat, trimWoodMat);
 
@@ -138,7 +143,7 @@ export class KitchenModelFactory {
     rightSide.receiveShadow = true;
     unit.add(rightSide);
 
-    // Bold Ular Tangga colored tile back panel for EVERY individual compartment!
+    // Rich, saturated Ular Tangga colored tile back panel for EVERY individual compartment!
     const tileBackGeo = this.trackGeo(
       new THREE.BoxGeometry(COMPARTMENT_WIDTH + 0.02, COMPARTMENT_HEIGHT + 0.02, 0.1)
     );
@@ -147,8 +152,11 @@ export class KitchenModelFactory {
       const tileColor = KitchenModelFactory.BOARD_TILE_COLORS[colorIdx];
       const tileMat = new THREE.MeshStandardMaterial({
         color: tileColor,
-        roughness: 0.62,
-        metalness: 0.02,
+        emissive: tileColor,
+        emissiveIntensity: 0.22,
+        roughness: 0.88,
+        metalness: 0.0,
+        envMapIntensity: 0.0,
       });
       this.materials.push(tileMat);
       const tile = new THREE.Mesh(tileBackGeo, tileMat);

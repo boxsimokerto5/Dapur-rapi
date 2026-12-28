@@ -1,6 +1,17 @@
-import { ArrowRight, Grid3X3, Lock, Play, RotateCcw, X } from 'lucide-react';
+import {
+  ArrowRight,
+  Grid3X3,
+  HelpCircle,
+  Layers,
+  Lock,
+  MoveHorizontal,
+  Play,
+  RotateCcw,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { HudSnapshot, SavedProgress } from '../game/types';
-import { StarIcon } from './GameIcons';
+import { HammerIcon, MagicWandIcon, PinwheelIcon, StarIcon } from './GameIcons';
 
 const LEVEL_COLORS = [
   'bg-[#26a9e0] border-[#156594] text-white',
@@ -117,10 +128,18 @@ interface PauseModalProps {
   onResume: () => void;
   onReplay: () => void;
   onOpenLevels: () => void;
+  onOpenGuide: () => void;
   onTitle: () => void;
 }
 
-export function PauseModal({ level, onResume, onReplay, onOpenLevels, onTitle }: PauseModalProps) {
+export function PauseModal({
+  level,
+  onResume,
+  onReplay,
+  onOpenLevels,
+  onOpenGuide,
+  onTitle,
+}: PauseModalProps) {
   return (
     <div className="fixed inset-0 z-30 flex items-center justify-center bg-[#233f1b]/50 p-4">
       <div className="w-full max-w-xs rounded-3xl bg-[#fdf4d7] border-4 border-[#8c4718] p-6 text-center shadow-2xl">
@@ -158,11 +177,180 @@ export function PauseModal({ level, onResume, onReplay, onOpenLevels, onTitle }:
           </button>
           <button
             type="button"
+            onClick={onOpenGuide}
+            className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-[#f9d835] hover:bg-[#ffe14d] text-[#5c2a0a] font-bold text-sm border-2 border-b-4 border-[#8c4718] cursor-pointer"
+          >
+            <HelpCircle className="w-4 h-4" />
+            <span>Cara Bermain</span>
+          </button>
+          <button
+            type="button"
             onClick={onTitle}
             className="w-full py-2 text-xs font-bold text-[#8c4718] hover:text-[#5c2a0a] cursor-pointer"
           >
             Kembali ke Judul
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface HowToPlayModalProps {
+  currentLevel: number;
+  isOnTitle: boolean;
+  hideGuideOnLaunch: boolean;
+  onToggleHideOnLaunch: (hide: boolean) => void;
+  onPlay: () => void;
+  onClose: () => void;
+}
+
+export function HowToPlayModal({
+  currentLevel,
+  isOnTitle,
+  hideGuideOnLaunch,
+  onToggleHideOnLaunch,
+  onPlay,
+  onClose,
+}: HowToPlayModalProps) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#1b3a17]/60 p-4">
+      <div className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl bg-[#fdf4d7] border-4 border-[#8c4718] p-5 shadow-2xl">
+        {/* Header */}
+        <div className="flex items-center justify-between gap-2 mb-3.5">
+          <div className="flex items-center gap-2.5">
+            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[#f9d835] border-2 border-b-4 border-[#8c4718] text-[#5c2a0a] shadow-sm">
+              <HelpCircle className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="font-display font-bold text-2xl leading-none text-[#5c2a0a]">
+                Petunjuk Bermain
+              </h2>
+              <p className="text-xs font-bold text-[#8c4718] mt-0.5">
+                Dapur Rapi 3D
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup Petunjuk"
+            className="w-9 h-9 rounded-xl bg-[#e03535] hover:bg-[#f04747] text-white flex items-center justify-center border-2 border-b-4 border-[#7f1616] cursor-pointer shrink-0"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* 4 Vivid Color-Coded Steps */}
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center gap-3 rounded-2xl bg-white/85 border-2 border-[#26a9e0] p-3 shadow-sm">
+            <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-[#26a9e0] border-2 border-b-4 border-[#156594] text-white shrink-0">
+              <MoveHorizontal className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-display font-bold text-base text-[#156594] leading-tight">
+                1. Geser atau Ketuk Barang
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-[#5c2a0a] leading-snug mt-0.5">
+                Seret botol atau barang dapur ke slot kosong, atau ketuk barang lalu ketuk slot tujuan.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-2xl bg-white/85 border-2 border-[#43b047] p-3 shadow-sm">
+            <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-[#43b047] border-2 border-b-4 border-[#226624] text-white shrink-0">
+              <Sparkles className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-display font-bold text-base text-[#226624] leading-tight">
+                2. Kumpulkan 3 Sejenis
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-[#5c2a0a] leading-snug mt-0.5">
+                Saat 3 barang yang sama berada dalam 1 kotak rak, ketiganya langsung pecah dan hilang!
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-2xl bg-white/85 border-2 border-[#f39224] p-3 shadow-sm">
+            <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-[#f39224] border-2 border-b-4 border-[#8c4718] text-white shrink-0">
+              <Layers className="w-6 h-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-display font-bold text-base text-[#8c4718] leading-tight">
+                3. Buka Baris Belakang
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-[#5c2a0a] leading-snug mt-0.5">
+                Kosongkan semua slot depan di sebuah rak agar stok botol di belakang otomatis maju.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-2xl bg-white/85 border-2 border-[#d9388c] p-3 shadow-sm">
+            <div className="flex items-center justify-center gap-0.5 w-11 h-11 rounded-xl bg-[#d9388c] border-2 border-b-4 border-[#7a174a] shrink-0 px-0.5">
+              <HammerIcon className="w-5 h-5" />
+              <PinwheelIcon className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-display font-bold text-base text-[#7a174a] leading-tight flex items-center gap-1.5">
+                <span>4. Gunakan Bantuan</span>
+                <MagicWandIcon className="w-4 h-4 inline shrink-0" />
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-[#5c2a0a] leading-snug mt-0.5">
+                Pakai Palu (pecah 3), Kincir Acak, atau Sapu Ajaib (Level 5+) jika rak mulai penuh.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Star Tip */}
+        <div className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-[#f9d835]/35 border border-[#8c4718]/40 px-3 py-2 text-center">
+          <StarIcon filled className="w-4 h-4 shrink-0" />
+          <span className="text-xs font-bold text-[#5c2a0a]">
+            Habiskan semua barang sebelum langkah habis untuk raih 3 bintang!
+          </span>
+        </div>
+
+        {/* Don't show again checkbox */}
+        <label className="mt-3 flex items-center justify-center gap-2 text-xs font-bold text-[#6b310b] cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={hideGuideOnLaunch}
+            onChange={(e) => onToggleHideOnLaunch(e.target.checked)}
+            className="w-4 h-4 accent-[#43b047] rounded cursor-pointer"
+          />
+          <span>Jangan tampilkan otomatis saat dibuka</span>
+        </label>
+
+        {/* Actions */}
+        <div className="mt-3.5 flex gap-2.5">
+          {isOnTitle ? (
+            <>
+              <button
+                type="button"
+                onClick={onClose}
+                className="flex-1 py-2.5 rounded-2xl bg-[#26a9e0] hover:bg-[#3cb9ef] active:translate-y-0.5 text-white font-display font-bold text-base border-2 border-b-4 border-[#156594] cursor-pointer"
+              >
+                Lihat Menu
+              </button>
+              <button
+                type="button"
+                onClick={onPlay}
+                className="flex-[1.5] flex items-center justify-center gap-2 py-2.5 rounded-2xl bg-[#43b047] hover:bg-[#53c458] active:translate-y-0.5 text-white font-display font-bold text-lg border-2 border-b-4 border-[#226624] cursor-pointer"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                <span>{currentLevel > 1 ? `Lanjut Lvl ${currentLevel}` : 'Ayo Main!'}</span>
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-3 rounded-2xl bg-[#43b047] hover:bg-[#53c458] active:translate-y-0.5 text-white font-display font-bold text-lg border-2 border-b-[5px] border-[#226624] cursor-pointer"
+            >
+              Mengerti, Lanjut Main!
+            </button>
+          )}
         </div>
       </div>
     </div>

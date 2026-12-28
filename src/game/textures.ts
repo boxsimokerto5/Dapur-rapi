@@ -462,9 +462,9 @@ function drawRichLabel(
 }
 
 export function createTextureBank(maxAnisotropy: number): ProceduralTextureBank {
-  // Richer varnished honey-oak planks so bright kitchen props pop vividly!
-  const wood = drawWoodGrain('#d97f2b', '#8d4110', '#f4b869', 1.2, maxAnisotropy, false);
-  const woodDark = drawWoodGrain('#773712', '#3d1906', '#9a4f1f', 4.7, maxAnisotropy, true);
+  // Rich deep varnished honey-oak planks matching the warm Ular Tangga frame!
+  const wood = drawWoodGrain('#c46a1a', '#6f2e08', '#e39a42', 1.2, maxAnisotropy, false);
+  const woodDark = drawWoodGrain('#692c0a', '#311304', '#8f4416', 4.7, maxAnisotropy, true);
   const backdrop = drawBackdropTexture(maxAnisotropy);
   const contactShadow = drawContactShadow(maxAnisotropy);
   const gingham = drawGinghamTexture(maxAnisotropy);

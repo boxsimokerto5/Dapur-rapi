@@ -73,6 +73,7 @@ export interface SavedProgress {
   bestScore: number;
   muted: boolean;
   bgmMuted: boolean;
+  hideGuideOnLaunch?: boolean;
   powerUps: PowerUpCounts;
 }
 

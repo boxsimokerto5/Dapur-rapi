@@ -34,7 +34,7 @@ const _quat = new THREE.Quaternion();
 const _euler = new THREE.Euler();
 const _scale = new THREE.Vector3();
 const _color = new THREE.Color();
-const _plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -(FRONT_Z + 0.35));
+const _plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -FRONT_Z);
 
 interface UndoEntry {
   compartments: CompartmentData[];
@@ -157,6 +157,7 @@ export class ShelfGameEngine {
 
   // Interaction state
   private pointerDown = false;
+  private activePointerId: number | null = null;
   private pointerStartX = 0;
   private pointerStartY = 0;
   private isDragging = false;
@@ -168,6 +169,7 @@ export class ShelfGameEngine {
   private pointerNdcY = 0;
   private idleTimer = 0;
   private hintActive = false;
+  private raycastFrontGroups: THREE.Group[] = [];
 
   // Camera motion / juice
   private baseCamPos = new THREE.Vector3(0, 0, 14);
@@ -182,6 +184,8 @@ export class ShelfGameEngine {
   private onPointerDownBound: (e: PointerEvent) => void;
   private onPointerMoveBound: (e: PointerEvent) => void;
   private onPointerUpBound: (e: PointerEvent) => void;
+  private onPointerCancelBound: (e: PointerEvent) => void;
+  private onWindowBlurBound: () => void;
   private onResizeBound: () => void;
 
   constructor(
@@ -202,11 +206,11 @@ export class ShelfGameEngine {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.04;
+    this.renderer.toneMappingExposure = 0.88;
     this.renderer.setPixelRatio(this.isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = !this.isSoftwareGl;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setClearColor(0x5ec6f2, 1);
+    this.renderer.setClearColor(0x4cb5eb, 1);
 
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
@@ -216,22 +220,22 @@ export class ShelfGameEngine {
     this.renderer.domElement.style.touchAction = 'none';
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x5ec6f2);
-    this.scene.fog = new THREE.FogExp2(0x5ec6f2, 0.008);
+    this.scene.background = new THREE.Color(0x4cb5eb);
 
     this.camera = new THREE.PerspectiveCamera(36, w / h, 0.5, 60);
 
-    // Mandatory Studio PBR RoomEnvironment on every device
+    // Subtle Studio PBR RoomEnvironment so glass/plastic stay glossy without washing colors out
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environment = envTex;
+    this.scene.environmentIntensity = 0.25;
     pmrem.dispose();
 
-    // Bright neutral-sunny daylight lighting so bold colors stay pure & punchy!
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x8ad158, 1.15);
+    // Rich balanced daylight so bold colors stay deep, saturated & crisp like the UI buttons
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x7a5028, 0.58);
     this.scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf0, 2.05);
+    const keyLight = new THREE.DirectionalLight(0xfffcf2, 2.15);
     keyLight.position.set(5.5, 8.5, 11.5);
     keyLight.castShadow = !this.isSoftwareGl;
     keyLight.shadow.mapSize.width = 1024;
@@ -246,11 +250,11 @@ export class ShelfGameEngine {
     keyLight.shadow.normalBias = 0.025;
     this.scene.add(keyLight);
 
-    const frontFill = new THREE.DirectionalLight(0xffffff, 0.62);
+    const frontFill = new THREE.DirectionalLight(0xffffff, 0.28);
     frontFill.position.set(-4.5, 1.5, 9.5);
     this.scene.add(frontFill);
 
-    const rimLight = new THREE.DirectionalLight(0xfff4c4, 0.72);
+    const rimLight = new THREE.DirectionalLight(0xfff4c4, 0.45);
     rimLight.position.set(-6, 5.5, -4);
     this.scene.add(rimLight);
 
@@ -361,12 +365,16 @@ export class ShelfGameEngine {
     this.onPointerDownBound = this.handlePointerDown.bind(this);
     this.onPointerMoveBound = this.handlePointerMove.bind(this);
     this.onPointerUpBound = this.handlePointerUp.bind(this);
+    this.onPointerCancelBound = this.handlePointerCancel.bind(this);
+    this.onWindowBlurBound = this.handleWindowBlur.bind(this);
     this.onResizeBound = this.handleResize.bind(this);
 
     const dom = this.renderer.domElement;
     dom.addEventListener('pointerdown', this.onPointerDownBound);
     window.addEventListener('pointermove', this.onPointerMoveBound);
     window.addEventListener('pointerup', this.onPointerUpBound);
+    window.addEventListener('pointercancel', this.onPointerCancelBound);
+    window.addEventListener('blur', this.onWindowBlurBound);
     window.addEventListener('resize', this.onResizeBound);
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -387,18 +395,40 @@ export class ShelfGameEngine {
     return `${compIdx}_${slotIdx}`;
   }
 
+  private resetInteractionState(returnDraggedHome = true): void {
+    if (returnDraggedHome && this.draggedVisual) {
+      const home = this.getSlotPos(this.draggedVisual.compIdx, this.draggedVisual.slotIdx);
+      this.draggedVisual.targetPos.set(home.x, home.y, home.zFront);
+      this.draggedVisual.targetScale = 1;
+    }
+    if (this.activePointerId !== null) {
+      try {
+        if (this.renderer.domElement.hasPointerCapture(this.activePointerId)) {
+          this.renderer.domElement.releasePointerCapture(this.activePointerId);
+        }
+      } catch {
+        // Ignore stale pointer capture release errors on some browsers
+      }
+    }
+    this.pointerDown = false;
+    this.activePointerId = null;
+    this.isDragging = false;
+    this.draggedVisual = null;
+    this.selectedKey = null;
+    this.hoveredSlotKey = null;
+    this.hoveredItemKey = null;
+    this.selectRing.visible = false;
+    this.targetRing.visible = false;
+    this.hammerRing.visible = false;
+    this.renderer.domElement.style.cursor = 'default';
+  }
+
   public setScreen(screen: GameScreen): void {
     this.screen = screen;
     this.sound.setBgmPausedDuck(screen === 'PAUSED');
     if (screen !== 'PLAYING') {
       this.powerUpMode = 'NONE';
-      this.selectedKey = null;
-      this.draggedVisual = null;
-      this.isDragging = false;
-      this.pointerDown = false;
-      this.selectRing.visible = false;
-      this.targetRing.visible = false;
-      this.hammerRing.visible = false;
+      this.resetInteractionState(true);
     }
     this.emitHud();
   }
@@ -418,9 +448,7 @@ export class ShelfGameEngine {
     if (this.screen !== 'PLAYING') return;
     this.sound.playButton();
     this.powerUpMode = this.powerUpMode === 'HAMMER' ? 'NONE' : 'HAMMER';
-    this.selectedKey = null;
-    this.selectRing.visible = false;
-    this.targetRing.visible = false;
+    this.resetInteractionState(true);
     this.emitHud();
   }
 
@@ -435,13 +463,11 @@ export class ShelfGameEngine {
   public undo(): void {
     if (this.screen !== 'PLAYING' || this.undoStack.length === 0 || this.matchAnims.length > 0) return;
     const prev = this.undoStack.pop()!;
+    this.resetInteractionState(false);
     this.compartments = prev.compartments;
     this.movesLeft = prev.movesLeft;
     this.score = prev.score;
-    this.selectedKey = null;
     this.powerUpMode = 'NONE';
-    this.selectRing.visible = false;
-    this.targetRing.visible = false;
     this.sound.playCancel();
     this.syncVisualsFromState(true);
     this.updateBoardFullFlag();
@@ -531,6 +557,7 @@ export class ShelfGameEngine {
       }
     }
 
+    this.resetInteractionState(false);
     this.sound.playShuffle();
     this.shakeStrength = 0.08;
     this.syncVisualsFromState(true);
@@ -627,10 +654,7 @@ export class ShelfGameEngine {
     this.slotPositions = [];
     this.compCenters = [];
     this.undoStack = [];
-    this.selectedKey = null;
-    this.draggedVisual = null;
-    this.isDragging = false;
-    this.pointerDown = false;
+    this.resetInteractionState(false);
     this.powerUpMode = 'NONE';
     this.combo = 0;
     this.score = 0;
@@ -638,9 +662,6 @@ export class ShelfGameEngine {
     this.movesLeft = config.moves;
     this.compartments = cloneCompartments(config.compartments);
     this.totalItems = countAllItems(this.compartments);
-    this.selectRing.visible = false;
-    this.targetRing.visible = false;
-    this.hammerRing.visible = false;
     this.idleTimer = 0;
 
     // Build wooden shelf columns centered horizontally & vertically
@@ -758,7 +779,13 @@ export class ShelfGameEngine {
   private promoteBackLayerIfEmpty(compIdx: number): void {
     const comp = this.compartments[compIdx];
     const frontEmpty = comp.front[0] === null && comp.front[1] === null && comp.front[2] === null;
-    if (!frontEmpty || comp.backLayers.length === 0) return;
+    if (!frontEmpty) return;
+
+    // Skip any empty back layers so a compartment never stays stalled on a blank row
+    while (comp.backLayers.length > 0 && !comp.backLayers[0].some((x) => x !== null)) {
+      comp.backLayers.shift();
+    }
+    if (comp.backLayers.length === 0) return;
 
     const nextLayer = comp.backLayers.shift()!;
     comp.front = [...nextLayer] as [KitchenItemType | null, KitchenItemType | null, KitchenItemType | null];
@@ -767,16 +794,48 @@ export class ShelfGameEngine {
     for (let s = 0; s < 3; s++) {
       const key = this.slotKey(compIdx, s);
       const sp = this.getSlotPos(compIdx, s);
+      const promotedType = comp.front[s];
       const backVis = this.backVisuals.get(key);
+
       if (backVis) {
         this.backVisuals.delete(key);
-        this.models.setItemLayerVisual(backVis.group, false);
-        backVis.isBack = false;
-        backVis.group.userData.isBack = false;
-        backVis.targetPos.set(sp.x, sp.y, sp.zFront);
-        backVis.targetScale = 1;
-        backVis.popPhase = 0.85;
-        this.frontVisuals.set(key, backVis);
+        if (promotedType) {
+          this.models.setItemLayerVisual(backVis.group, false);
+          backVis.type = promotedType;
+          backVis.compIdx = compIdx;
+          backVis.slotIdx = s;
+          backVis.isBack = false;
+          backVis.group.userData.compIdx = compIdx;
+          backVis.group.userData.slotIdx = s;
+          backVis.group.userData.isBack = false;
+          backVis.targetPos.set(sp.x, sp.y, sp.zFront);
+          backVis.targetScale = 1;
+          backVis.popPhase = 0.85;
+          this.frontVisuals.set(key, backVis);
+        } else {
+          this.itemGroup.remove(backVis.group);
+        }
+      } else if (promotedType) {
+        // Fallback: recreate mesh if backVisuals ever fell out of sync with state
+        const group = this.models.createItemMesh(promotedType);
+        this.models.setItemLayerVisual(group, false);
+        group.userData.compIdx = compIdx;
+        group.userData.slotIdx = s;
+        group.userData.isBack = false;
+        group.position.set(sp.x, sp.y + 0.08, sp.zBack);
+        group.scale.setScalar(0.9);
+        this.itemGroup.add(group);
+        this.frontVisuals.set(key, {
+          group,
+          type: promotedType,
+          compIdx,
+          slotIdx: s,
+          isBack: false,
+          targetPos: new THREE.Vector3(sp.x, sp.y, sp.zFront),
+          targetScale: 1,
+          popPhase: 0.85,
+          isHinted: false,
+        });
       }
 
       // Reveal the newly exposed back layer behind it
@@ -784,6 +843,9 @@ export class ShelfGameEngine {
       if (deeper && deeper[s]) {
         const group = this.models.createItemMesh(deeper[s]!);
         this.models.setItemLayerVisual(group, true);
+        group.userData.compIdx = compIdx;
+        group.userData.slotIdx = s;
+        group.userData.isBack = true;
         group.position.set(sp.x, sp.y + 0.08, sp.zBack - 0.35);
         group.scale.setScalar(0.65);
         this.itemGroup.add(group);
@@ -903,11 +965,11 @@ export class ShelfGameEngine {
       this.spawnBurst(new THREE.Vector3(0, 0, 0.5), meta.color, meta.accentColor, 26);
     }
 
+    this.resetInteractionState(false);
     this.combo = Math.min(this.combo + 1, 8);
     this.score += 120;
     this.shakeStrength = 0.14;
     this.powerUpMode = 'NONE';
-    this.hammerRing.visible = false;
 
     this.syncVisualsFromState(true);
     touchedComps.forEach((cIdx) => this.promoteBackLayerIfEmpty(cIdx));
@@ -956,12 +1018,12 @@ export class ShelfGameEngine {
     if (!itemType) return false;
     if (this.compartments[toComp].front[toSlot] !== null) return false;
 
-    this.saveUndoSnapshot();
     const fromKey = this.slotKey(fromComp, fromSlot);
     const toKey = this.slotKey(toComp, toSlot);
     const vis = this.frontVisuals.get(fromKey);
     if (!vis) return false;
 
+    this.saveUndoSnapshot();
     this.compartments[fromComp].front[fromSlot] = null;
     this.compartments[toComp].front[toSlot] = itemType;
     this.frontVisuals.delete(fromKey);
@@ -983,9 +1045,12 @@ export class ShelfGameEngine {
     this.clearHints();
 
     const matched = this.checkAndTriggerMatch(toComp);
+    // Always promote the source compartment if emptied, even when this move completed a match!
+    if (fromComp !== toComp) {
+      this.promoteBackLayerIfEmpty(fromComp);
+    }
     if (!matched) {
       this.sound.playPlace();
-      this.promoteBackLayerIfEmpty(fromComp);
       this.updateBoardFullFlag();
       this.checkEndState();
     }
@@ -1060,22 +1125,48 @@ export class ShelfGameEngine {
     return this.raycaster.ray.intersectPlane(_plane, out) !== null;
   }
 
-  private findClosestFrontItem(worldPt: THREE.Vector3, maxDist = 0.72): ItemVisual | null {
+  private findClosestFrontItem(worldPt: THREE.Vector3, maxDist = 0.85, useMeshFallback = false): ItemVisual | null {
     let best: ItemVisual | null = null;
     let bestDist = maxDist;
     this.frontVisuals.forEach((vis) => {
       const sp = this.getSlotPos(vis.compIdx, vis.slotIdx);
       const dx = worldPt.x - sp.x;
-      const dy = worldPt.y - (sp.y + 0.56);
+      const dy = worldPt.y - (sp.y + 0.58);
       // Generous rectangular-friendly hit zone matching bottle silhouettes
-      if (Math.abs(dx) < 0.44 && Math.abs(dy) < 0.85) {
-        const d = Math.hypot(dx, dy * 0.7);
+      if (Math.abs(dx) < 0.46 && Math.abs(dy) < 0.92) {
+        const d = Math.hypot(dx, dy * 0.68);
         if (d < bestDist) {
           bestDist = d;
           best = vis;
         }
       }
     });
+
+    // Fallback direct mesh raycast catches tall/tilted bottle necks & caps outside the grid box
+    if (!best && useMeshFallback && this.frontVisuals.size > 0) {
+      this.raycastFrontGroups.length = 0;
+      this.frontVisuals.forEach((vis) => this.raycastFrontGroups.push(vis.group));
+      _vec2.set(this.pointerNdcX, this.pointerNdcY);
+      this.raycaster.setFromCamera(_vec2, this.camera);
+      const hits = this.raycaster.intersectObjects(this.raycastFrontGroups, true);
+      for (const hit of hits) {
+        let obj: THREE.Object3D | null = hit.object;
+        while (obj && obj !== this.itemGroup) {
+          if (
+            typeof obj.userData.compIdx === 'number' &&
+            typeof obj.userData.slotIdx === 'number' &&
+            obj.userData.isBack === false
+          ) {
+            const found = this.frontVisuals.get(
+              this.slotKey(obj.userData.compIdx, obj.userData.slotIdx)
+            );
+            if (found) return found;
+          }
+          obj = obj.parent;
+        }
+      }
+    }
+
     return best;
   }
 
@@ -1101,16 +1192,14 @@ export class ShelfGameEngine {
     this.sound.unlock();
     if (this.screen !== 'PLAYING' || this.matchAnims.length > 0) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    // Ignore stray extra touches while a drag is already active
+    if (this.pointerDown && this.activePointerId !== null && this.activePointerId !== e.pointerId) return;
 
     this.updatePointerNdc(e);
-    this.pointerDown = true;
-    this.pointerStartX = e.clientX;
-    this.pointerStartY = e.clientY;
-    this.isDragging = false;
-    this.idleTimer = 0;
-
     if (!this.pickWorldOnPlane(_vec3)) return;
-    const hitItem = this.findClosestFrontItem(_vec3);
+    const hitItem = this.findClosestFrontItem(_vec3, 0.85, true);
+
+    this.idleTimer = 0;
 
     // Hammer power-up mode: smash 3 of clicked item type!
     if (this.powerUpMode === 'HAMMER') {
@@ -1119,12 +1208,21 @@ export class ShelfGameEngine {
         this.destroyTripleOfType(hitItem.type, false);
         this.callbacks.onPowerUpConsumed('hammer');
       }
-      this.pointerDown = false;
       return;
     }
 
     if (hitItem) {
+      this.pointerDown = true;
+      this.activePointerId = e.pointerId;
+      this.pointerStartX = e.clientX;
+      this.pointerStartY = e.clientY;
+      this.isDragging = false;
       this.draggedVisual = hitItem;
+      try {
+        this.renderer.domElement.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if browser disallows capture on synthetic events
+      }
     } else if (this.selectedKey) {
       // Tap an empty slot while an item is selected -> move there immediately
       const emptySlot = this.findClosestSlot(_vec3, true);
@@ -1136,10 +1234,14 @@ export class ShelfGameEngine {
         this.selectRing.visible = false;
       }
       this.pointerDown = false;
+      this.activePointerId = null;
     }
   }
 
   private handlePointerMove(e: PointerEvent): void {
+    if (this.pointerDown && this.activePointerId !== null && e.pointerId !== this.activePointerId) {
+      return;
+    }
     this.updatePointerNdc(e);
     if (this.screen !== 'PLAYING') return;
 
@@ -1147,7 +1249,7 @@ export class ShelfGameEngine {
 
     // Hammer hover preview ring
     if (this.powerUpMode === 'HAMMER' && ok) {
-      const hov = this.findClosestFrontItem(_vec3);
+      const hov = this.findClosestFrontItem(_vec3, 0.85, false);
       if (hov) {
         const sp = this.getSlotPos(hov.compIdx, hov.slotIdx);
         this.hammerRing.position.set(sp.x, sp.y + 0.03, sp.zFront);
@@ -1170,7 +1272,7 @@ export class ShelfGameEngine {
         this.sound.playPickup();
       }
       if (this.isDragging) {
-        this.draggedVisual.targetPos.set(_vec3.x, _vec3.y - 0.5, FRONT_Z + 0.65);
+        this.draggedVisual.targetPos.set(_vec3.x, _vec3.y - 0.5, FRONT_Z + 0.55);
         this.draggedVisual.targetScale = 1.12;
         this.renderer.domElement.style.cursor = 'grabbing';
 
@@ -1189,7 +1291,7 @@ export class ShelfGameEngine {
 
     // Hover cursor feedback
     if (ok && !this.isDragging) {
-      const hovItem = this.findClosestFrontItem(_vec3);
+      const hovItem = this.findClosestFrontItem(_vec3, 0.85, false);
       if (hovItem) {
         this.hoveredItemKey = this.slotKey(hovItem.compIdx, hovItem.slotIdx);
         this.renderer.domElement.style.cursor = 'grab';
@@ -1204,9 +1306,22 @@ export class ShelfGameEngine {
     }
   }
 
-  private handlePointerUp(): void {
+  private handlePointerUp(e: PointerEvent): void {
     if (!this.pointerDown) return;
+    if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+
+    this.updatePointerNdc(e);
+    if (this.activePointerId !== null) {
+      try {
+        if (this.renderer.domElement.hasPointerCapture(this.activePointerId)) {
+          this.renderer.domElement.releasePointerCapture(this.activePointerId);
+        }
+      } catch {
+        // Ignore stale capture errors
+      }
+    }
     this.pointerDown = false;
+    this.activePointerId = null;
     this.targetRing.visible = false;
     this.renderer.domElement.style.cursor = 'default';
 
@@ -1217,8 +1332,8 @@ export class ShelfGameEngine {
 
     if (this.isDragging) {
       this.isDragging = false;
-      this.pickWorldOnPlane(_vec3);
-      const dropSlot = this.findClosestSlot(_vec3, true);
+      const ok = this.pickWorldOnPlane(_vec3);
+      const dropSlot = ok ? this.findClosestSlot(_vec3, true) : null;
       if (dropSlot) {
         this.performMove(vis.compIdx, vis.slotIdx, dropSlot.compIdx, dropSlot.slotIdx);
       } else {
@@ -1246,6 +1361,18 @@ export class ShelfGameEngine {
     }
   }
 
+  private handlePointerCancel(e: PointerEvent): void {
+    if (!this.pointerDown) return;
+    if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
+    this.resetInteractionState(true);
+  }
+
+  private handleWindowBlur(): void {
+    if (this.pointerDown || this.isDragging || this.draggedVisual) {
+      this.resetInteractionState(true);
+    }
+  }
+
   private fitCameraToBoard(): void {
     const w = Math.max(1, this.container.clientWidth);
     const h = Math.max(1, this.container.clientHeight);
@@ -1253,9 +1380,9 @@ export class ShelfGameEngine {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
 
-    // Reserve clean vertical margin for top HUD (~14%) and bottom power-up dock (~16%)
+    // Reserve clean vertical margin for top HUD (~15%) and bottom power-up dock (~16%)
     const fovRad = THREE.MathUtils.degToRad(this.camera.fov);
-    const usableVertFrac = aspect < 0.75 ? 0.64 : 0.7;
+    const usableVertFrac = aspect < 0.75 ? 0.6 : 0.69;
     const usableHorizFrac = aspect < 0.75 ? 0.9 : 0.86;
 
     const distH = (this.boardHeight / usableVertFrac) / (2 * Math.tan(fovRad / 2));
@@ -1495,6 +1622,8 @@ export class ShelfGameEngine {
     dom.removeEventListener('pointerdown', this.onPointerDownBound);
     window.removeEventListener('pointermove', this.onPointerMoveBound);
     window.removeEventListener('pointerup', this.onPointerUpBound);
+    window.removeEventListener('pointercancel', this.onPointerCancelBound);
+    window.removeEventListener('blur', this.onWindowBlurBound);
     window.removeEventListener('resize', this.onResizeBound);
     this.resizeObserver?.disconnect();
 

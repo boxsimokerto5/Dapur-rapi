@@ -1,4 +1,4 @@
-import { Grid3X3, Music, Play, VolumeX } from 'lucide-react';
+import { Grid3X3, HelpCircle, Music, Play, VolumeX } from 'lucide-react';
 import { TitleLockup } from './GameIcons';
 
 interface TitleOverlayProps {
@@ -8,6 +8,7 @@ interface TitleOverlayProps {
   bgmMuted: boolean;
   onStart: () => void;
   onOpenLevels: () => void;
+  onOpenGuide: () => void;
   onToggleBgm: () => void;
 }
 
@@ -18,10 +19,22 @@ export function TitleOverlay({
   bgmMuted,
   onStart,
   onOpenLevels,
+  onOpenGuide,
   onToggleBgm,
 }: TitleOverlayProps) {
   return (
     <div className="fixed inset-0 z-20 flex flex-col items-center justify-between px-6 py-10 pointer-events-none">
+      {/* Top-left How To Play / Petunjuk button */}
+      <button
+        type="button"
+        onClick={onOpenGuide}
+        aria-label="Petunjuk Bermain"
+        title="Petunjuk Bermain"
+        className="fixed top-4 left-4 z-30 flex items-center justify-center w-11 h-11 rounded-xl bg-[#f9d835] hover:bg-[#ffe14d] active:translate-y-0.5 text-[#5c2a0a] border-2 border-b-4 border-[#8c4718] shadow-md transition-transform pointer-events-auto cursor-pointer"
+      >
+        <HelpCircle className="w-5 h-5" />
+      </button>
+
       {/* Subtle top-right music toggle */}
       <button
         type="button"
