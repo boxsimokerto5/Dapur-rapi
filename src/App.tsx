@@ -10,6 +10,7 @@ import {
   PauseModal,
   VictoryModal,
 } from './components/ModalOverlays';
+import { SplashScreen } from './components/BrandLogo';
 
 const STORAGE_KEY = 'dapur_rapi_3d_progress_v1';
 
@@ -88,6 +89,7 @@ export default function App() {
   progressRef.current = progress;
 
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
+  const [showSplash, setShowSplash] = useState(true);
   const [showLevelSelect, setShowLevelSelect] = useState(false);
   const [showGuide, setShowGuide] = useState<boolean>(() => !loadProgress().hideGuideOnLaunch);
 
@@ -214,6 +216,10 @@ export default function App() {
     [commitProgress]
   );
 
+  const handleSplashDone = useCallback(() => {
+    setShowSplash(false);
+  }, []);
+
   const handleToggleMute = useCallback(() => {
     commitProgress((prev) => {
       const nextMuted = !prev.muted;
@@ -305,6 +311,14 @@ export default function App() {
       const eng = engineRef.current;
       if (!eng) return;
 
+      if (showSplash) {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+          e.preventDefault();
+          handleSplashDone();
+        }
+        return;
+      }
+
       if (showGuide) {
         if (e.key === 'Escape') {
           handleCloseGuide();
@@ -360,8 +374,10 @@ export default function App() {
   }, [
     hud.powerUpMode,
     hud.screen,
+    showSplash,
     showGuide,
     showLevelSelect,
+    handleSplashDone,
     handleCloseGuide,
     handleCloseLevelSelect,
     handleHint,
@@ -448,7 +464,7 @@ export default function App() {
         />
       )}
 
-      {showGuide && (
+      {!showSplash && showGuide && (
         <HowToPlayModal
           currentLevel={progress.currentLevel}
           isOnTitle={hud.screen === 'TITLE'}
@@ -458,6 +474,8 @@ export default function App() {
           onClose={handleCloseGuide}
         />
       )}
+
+      {showSplash && <SplashScreen onDone={handleSplashDone} />}
     </main>
   );
 }

@@ -1,5 +1,6 @@
 import { Grid3X3, HelpCircle, Music, Play, VolumeX } from 'lucide-react';
 import { TitleLockup } from './GameIcons';
+import { BrandBadge } from './BrandLogo';
 
 interface TitleOverlayProps {
   currentLevel: number;
@@ -85,6 +86,10 @@ export function TitleOverlay({
         <p className="px-4 py-1 rounded-full bg-[#fdf4d7]/92 border-2 border-[#9b511e] text-xs sm:text-sm font-bold text-[#5c2a0a] text-center shadow-sm">
           Seret atau ketuk barang dapur · 3 sejenis langsung pecah · U Urungkan · H Petunjuk
         </p>
+
+        <div className="px-3.5 py-1 rounded-2xl bg-[#fdf4d7]/92 border-2 border-[#8c4718]/75 shadow-sm">
+          <BrandBadge label="oleh" logoClassName="w-20 sm:w-22" />
+        </div>
       </div>
     </div>
   );

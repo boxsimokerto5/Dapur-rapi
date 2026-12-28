@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { HudSnapshot, SavedProgress } from '../game/types';
 import { HammerIcon, MagicWandIcon, PinwheelIcon, StarIcon } from './GameIcons';
+import { BrandBadge } from './BrandLogo';
 
 const LEVEL_COLORS = [
   'bg-[#26a9e0] border-[#156594] text-white',
@@ -77,6 +78,10 @@ export function VictoryModal({ hud, onNext, onReplay, onOpenLevels }: VictoryMod
               <span>Pilih Level</span>
             </button>
           </div>
+        </div>
+
+        <div className="mt-4 pt-3 border-t border-[#8c4718]/20 flex justify-center">
+          <BrandBadge label="oleh" logoClassName="w-16" className="opacity-95" />
         </div>
       </div>
     </div>
@@ -190,6 +195,10 @@ export function PauseModal({
           >
             Kembali ke Judul
           </button>
+        </div>
+
+        <div className="mt-2 pt-2.5 border-t border-[#8c4718]/20 flex justify-center">
+          <BrandBadge label="" logoClassName="w-16" className="opacity-90" />
         </div>
       </div>
     </div>
@@ -351,6 +360,10 @@ export function HowToPlayModal({
               Mengerti, Lanjut Main!
             </button>
           )}
+        </div>
+
+        <div className="mt-3 pt-2.5 border-t border-[#8c4718]/20 flex justify-center">
+          <BrandBadge label="dikembangkan oleh" logoClassName="w-16" />
         </div>
       </div>
     </div>
