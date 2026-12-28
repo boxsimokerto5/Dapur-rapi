@@ -41,11 +41,15 @@ export class SoundEngine {
   private bgmMuted = false;
   private bgmGain: GainNode | null = null;
   private bgmFilter: BiquadFilterNode | null = null;
+  private bgmComp: DynamicsCompressorNode | null = null;
   private bgmTimer: number | null = null;
   private bgmRunning = false;
   private bgmStep = 0;
   private nextStepTime = 0;
   private onVisibilityBound: () => void;
+
+  private static readonly BGM_VOLUME = 0.58;
+  private static readonly BGM_DUCK_VOLUME = 0.2;
 
   constructor(initialMuted = false, initialBgmMuted = false) {
     this.muted = initialMuted;
@@ -77,13 +81,17 @@ export class SoundEngine {
 
   public setBgmPausedDuck(paused: boolean): void {
     if (!this.bgmGain || !this.ctx) return;
-    const target = this.bgmMuted ? 0 : paused ? 0.08 : 0.22;
+    const target = this.bgmMuted
+      ? 0
+      : paused
+      ? SoundEngine.BGM_DUCK_VOLUME
+      : SoundEngine.BGM_VOLUME;
     this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
   }
 
   private updateBgmGain(): void {
     if (!this.bgmGain || !this.ctx) return;
-    const target = this.bgmMuted ? 0 : 0.22;
+    const target = this.bgmMuted ? 0 : SoundEngine.BGM_VOLUME;
     this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.08);
   }
 
@@ -101,14 +109,23 @@ export class SoundEngine {
     if (!this.bgmGain) {
       this.bgmFilter = this.ctx.createBiquadFilter();
       this.bgmFilter.type = 'lowpass';
-      this.bgmFilter.frequency.value = 1850;
+      this.bgmFilter.frequency.value = 2800;
       this.bgmFilter.Q.value = 0.7;
 
       this.bgmGain = this.ctx.createGain();
-      this.bgmGain.gain.value = this.bgmMuted ? 0 : 0.22;
+      this.bgmGain.gain.value = this.bgmMuted ? 0 : SoundEngine.BGM_VOLUME;
+
+      // Soft limiter so higher BGM level stays warm and clip-free on mobile speakers
+      this.bgmComp = this.ctx.createDynamicsCompressor();
+      this.bgmComp.threshold.value = -14;
+      this.bgmComp.knee.value = 12;
+      this.bgmComp.ratio.value = 4;
+      this.bgmComp.attack.value = 0.01;
+      this.bgmComp.release.value = 0.15;
 
       this.bgmFilter.connect(this.bgmGain);
-      this.bgmGain.connect(this.ctx.destination);
+      this.bgmGain.connect(this.bgmComp);
+      this.bgmComp.connect(this.ctx.destination);
     }
 
     return this.ctx;
@@ -201,7 +218,7 @@ export class SoundEngine {
         osc.type = 'triangle';
         osc.frequency.setValueAtTime(freq, time + idx * 0.015);
         gain.gain.setValueAtTime(0.0001, time + idx * 0.015);
-        gain.gain.linearRampToValueAtTime(0.068, time + 0.14 + idx * 0.015);
+        gain.gain.linearRampToValueAtTime(0.095, time + 0.14 + idx * 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0001, time + stepDur * 7.6);
         osc.connect(gain);
         gain.connect(dest);
@@ -220,7 +237,7 @@ export class SoundEngine {
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, time);
         gain.gain.setValueAtTime(0.0001, time);
-        gain.gain.linearRampToValueAtTime(0.16, time + 0.025);
+        gain.gain.linearRampToValueAtTime(0.22, time + 0.025);
         gain.gain.exponentialRampToValueAtTime(0.0001, time + stepDur * 2.8);
         osc.connect(gain);
         gain.connect(dest);
@@ -244,13 +261,13 @@ export class SoundEngine {
         over.type = 'triangle';
         over.frequency.setValueAtTime(freq * 2, time);
 
-        // Soft pluck envelope
+        // Crisp joyful pluck envelope
         gain.gain.setValueAtTime(0.0001, time);
-        gain.gain.linearRampToValueAtTime(0.14, time + 0.012);
+        gain.gain.linearRampToValueAtTime(0.22, time + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.0001, time + stepDur * 1.85);
 
         overGain.gain.setValueAtTime(0.0001, time);
-        overGain.gain.linearRampToValueAtTime(0.032, time + 0.008);
+        overGain.gain.linearRampToValueAtTime(0.05, time + 0.008);
         overGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.11);
 
         osc.connect(gain);
@@ -279,7 +296,7 @@ export class SoundEngine {
       hp.type = 'highpass';
       hp.frequency.value = 4200;
       const sg = ctx.createGain();
-      sg.gain.setValueAtTime(0.024, time);
+      sg.gain.setValueAtTime(0.04, time);
       sg.gain.exponentialRampToValueAtTime(0.0001, time + 0.035);
       src.connect(hp);
       hp.connect(sg);
@@ -418,5 +435,6 @@ export class SoundEngine {
     }
     this.bgmGain = null;
     this.bgmFilter = null;
+    this.bgmComp = null;
   }
 }
